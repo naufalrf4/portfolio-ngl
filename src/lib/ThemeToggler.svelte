@@ -25,7 +25,9 @@
 		isDark = next === 'dark';
 		try {
 			localStorage.setItem(THEME_KEY, next);
-		} catch {}
+		} catch {
+			// Theme changes still apply when browser storage is unavailable.
+		}
 	}
 
 	function toggleTheme() {
