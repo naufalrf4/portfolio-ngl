@@ -46,6 +46,8 @@
 	/>
 	{#if gaMeasurementId}
 		<script async src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}></script>
+		<!-- The inline script is built from JSON.stringify'd trusted config and escaped closing tags. -->
+		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 		{@html `<scr${''}ipt>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', ${JSON.stringify(gaMeasurementId)}, { send_page_view: false });</scr${''}ipt>`}
 	{/if}
 </svelte:head>
