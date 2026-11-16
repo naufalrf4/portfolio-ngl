@@ -7,6 +7,7 @@
 	type Status = 'connecting' | 'connected' | 'disconnected';
 	type PresenceParticipant = {
 		id: string;
+		roomId: string;
 		name: string;
 		color: string;
 		x: number;
@@ -17,12 +18,16 @@
 	};
 	type PresenceMessage =
 		| { type: 'welcome'; payload: { selfId: string; roomId: string } }
-		| { type: 'overview'; payload: { participants: PresenceParticipant[] } };
+		| { type: 'overview'; payload: { participants: PresenceParticipant[] } }
+		| { type: 'pong' }
+		| { type: 'rejoin' };
 
 	const HEARTBEAT_MS = 5000;
+	const HEARTBEAT_TIMEOUT_MS = 20000;
 	const RECONNECT_DELAY_MS = 5000;
 	const HEALTHCHECK_TIMEOUT_MS = 1500;
 	const SHARED_GUEST_KEY = 'portfolio-live-presence-guest';
+	const CLIENT_ID_KEY = 'portfolio-live-presence-client-id';
 
 	let status: Status = 'disconnected';
 	let participants: PresenceParticipant[] = [];
@@ -36,6 +41,10 @@
 	let heartbeatId: ReturnType<typeof setInterval> | null = null;
 	let reconnectId: ReturnType<typeof setTimeout> | null = null;
 	let shouldReconnect = false;
+	let disposed = false;
+	let connectAttempt = 0;
+	let lastPongAt = 0;
+	let clientId = '';
 	let lastMoveAt = 0;
 
 	function getSocketUrl(url: string) {
@@ -51,6 +60,18 @@
 			return base.replace(/\/ws(?:\?.*)?$/, '/health');
 		} catch {
 			return null;
+		}
+	}
+
+	function getClientId() {
+		try {
+			const existing = sessionStorage.getItem(CLIENT_ID_KEY);
+			if (existing) return existing;
+			const id = crypto.randomUUID();
+			sessionStorage.setItem(CLIENT_ID_KEY, id);
+			return id;
+		} catch {
+			return crypto.randomUUID();
 		}
 	}
 
@@ -72,7 +93,9 @@
 					return { id: parsed.id, name: parsed.name, color: parsed.color };
 				}
 			}
-		} catch {}
+		} catch {
+			// Use a fresh guest identity when browser storage is unavailable or malformed.
+		}
 
 		const alias = `Guest_${Math.random().toString(36).slice(2, 6)}`;
 		const identity = {
@@ -102,16 +125,38 @@
 
 	function scheduleReconnect() {
 		clearTimers();
-		if (!shouldReconnect || reconnectId) return;
+		if (disposed || !shouldReconnect || reconnectId) return;
 		reconnectId = setTimeout(() => {
 			reconnectId = null;
 			void connect();
 		}, RECONNECT_DELAY_MS);
 	}
 
+	function sendJoin(activeSocket: WebSocket) {
+		activeSocket.send(
+			JSON.stringify({
+				type: 'join',
+				payload: {
+					roomId: 'ngl-home',
+					clientId,
+					name: identity.name,
+					color: identity.color,
+					x: 0.5,
+					y: 0.5,
+					isTouching: false,
+					pagePath: '/ngl',
+					pageLabel: 'NGL',
+					sectionId: null,
+					sectionLabel: null
+				}
+			})
+		);
+	}
+
 	async function connect() {
+		if (disposed || !shouldReconnect) return;
+		const attempt = ++connectAttempt;
 		clearTimers();
-		shouldReconnect = true;
 		status = 'connecting';
 
 		const healthUrl = getHealthUrl(socketUrl);
@@ -127,44 +172,49 @@
 					throw new Error(`Presence health check failed with status ${response.status}`);
 				}
 			} catch {
-				status = 'disconnected';
-				scheduleReconnect();
+				if (!disposed && attempt === connectAttempt && shouldReconnect) {
+					status = 'disconnected';
+					scheduleReconnect();
+				}
 				return;
 			} finally {
 				cleanup();
 			}
 		}
 
-		socket = new WebSocket(getSocketUrl(socketUrl));
+		if (disposed || attempt !== connectAttempt || !shouldReconnect) return;
 
-		socket.addEventListener('open', () => {
+		const activeSocket = new WebSocket(getSocketUrl(socketUrl));
+		socket = activeSocket;
+
+		activeSocket.addEventListener('open', () => {
+			if (disposed || attempt !== connectAttempt || socket !== activeSocket) return;
 			status = 'connected';
-			socket?.send(
-				JSON.stringify({
-					type: 'join',
-					payload: {
-						roomId: 'ngl-home',
-						name: identity.name,
-						color: identity.color,
-						x: 0.5,
-						y: 0.5,
-						isTouching: false,
-						pagePath: '/ngl',
-						pageLabel: 'NGL',
-						sectionId: null,
-						sectionLabel: null
-					}
-				})
-			);
+			lastPongAt = Date.now();
+			sendJoin(activeSocket);
 
 			heartbeatId = setInterval(() => {
-				socket?.send(JSON.stringify({ type: 'ping' }));
+				if (disposed || attempt !== connectAttempt || socket !== activeSocket) return;
+				if (Date.now() - lastPongAt > HEARTBEAT_TIMEOUT_MS) {
+					activeSocket.close(4000, 'Heartbeat timeout');
+					return;
+				}
+				activeSocket.send(JSON.stringify({ type: 'ping' }));
 			}, HEARTBEAT_MS);
 		});
 
-		socket.addEventListener('message', (event) => {
+		activeSocket.addEventListener('message', (event) => {
+			if (disposed || attempt !== connectAttempt || socket !== activeSocket) return;
 			try {
 				const message = JSON.parse(String(event.data)) as PresenceMessage;
+				if (message.type === 'pong') {
+					lastPongAt = Date.now();
+					return;
+				}
+				if (message.type === 'rejoin') {
+					sendJoin(activeSocket);
+					return;
+				}
 				if (message.type === 'welcome') {
 					selfId = message.payload.selfId;
 					return;
@@ -174,23 +224,36 @@
 						.slice()
 						.sort((a, b) => a.pageLabel.localeCompare(b.pageLabel) || a.name.localeCompare(b.name));
 				}
-			} catch {}
+			} catch {
+				// Ignore malformed or unsupported presence messages.
+			}
 		});
 
-		socket.addEventListener('close', () => {
+		activeSocket.addEventListener('close', () => {
+			if (disposed || attempt !== connectAttempt || socket !== activeSocket) return;
 			status = 'disconnected';
 			socket = null;
 			scheduleReconnect();
 		});
 
-		socket.addEventListener('error', () => {
+		activeSocket.addEventListener('error', () => {
+			if (disposed || attempt !== connectAttempt || socket !== activeSocket) return;
 			status = 'disconnected';
+			activeSocket.close();
 		});
 	}
 
 	function updateMetrics() {
-		documentWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth, window.innerWidth);
-		documentHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, window.innerHeight);
+		documentWidth = Math.max(
+			document.documentElement.scrollWidth,
+			document.body.scrollWidth,
+			window.innerWidth
+		);
+		documentHeight = Math.max(
+			document.documentElement.scrollHeight,
+			document.body.scrollHeight,
+			window.innerHeight
+		);
 		scrollX = window.scrollX;
 		scrollY = window.scrollY;
 	}
@@ -202,16 +265,18 @@
 		lastMoveAt = now;
 		const width = Math.max(document.documentElement.scrollWidth, window.innerWidth);
 		const height = Math.max(document.documentElement.scrollHeight, window.innerHeight);
-		socket.send(JSON.stringify({
-			type: 'move',
-			payload: {
-				x: Math.min(1, Math.max(0, (clientX + window.scrollX) / width)),
-				y: Math.min(1, Math.max(0, (clientY + window.scrollY) / height)),
-				isTouching,
-				sectionId: null,
-				sectionLabel: null
-			}
-		}));
+		socket.send(
+			JSON.stringify({
+				type: 'move',
+				payload: {
+					x: Math.min(1, Math.max(0, (clientX + window.scrollX) / width)),
+					y: Math.min(1, Math.max(0, (clientY + window.scrollY) / height)),
+					isTouching,
+					sectionId: null,
+					sectionLabel: null
+				}
+			})
+		);
 	}
 
 	function handlePointerMove(event: PointerEvent) {
@@ -228,6 +293,9 @@
 	}
 
 	onMount(() => {
+		disposed = false;
+		shouldReconnect = true;
+		clientId = getClientId();
 		updateMetrics();
 		window.addEventListener('resize', updateMetrics, { passive: true });
 		window.addEventListener('scroll', updateMetrics, { passive: true });
@@ -237,6 +305,8 @@
 		void connect();
 
 		return () => {
+			disposed = true;
+			connectAttempt += 1;
 			shouldReconnect = false;
 			clearTimers();
 			window.removeEventListener('resize', updateMetrics);
@@ -244,27 +314,38 @@
 			window.removeEventListener('pointermove', handlePointerMove);
 			window.removeEventListener('pointerdown', handlePointerDown);
 			window.removeEventListener('touchmove', handleTouchMove);
-			if (socket?.readyState === WebSocket.OPEN) {
-				socket.send(JSON.stringify({ type: 'leave' }));
+			const activeSocket = socket;
+			socket = null;
+			if (activeSocket?.readyState === WebSocket.OPEN) {
+				activeSocket.send(JSON.stringify({ type: 'leave' }));
 			}
-			socket?.close();
+			activeSocket?.close();
 		};
 	});
 </script>
 
 <div class="pointer-events-none fixed inset-0 z-[45] overflow-hidden" aria-hidden="true">
-	{#each participants as participant (participant.id)}
+	{#each participants.filter((participant) => participant.roomId === 'ngl-home') as participant (participant.id)}
 		<div
 			class="absolute left-0 top-0 transition-transform duration-75 ease-out"
 			style={`transform:translate3d(${participant.x * Math.max(documentWidth, 1) - scrollX}px,${participant.y * Math.max(documentHeight, 1) - scrollY}px,0)`}
 		>
 			<div class="relative -translate-x-1/2 -translate-y-1/2">
-				<span class="absolute -inset-2 rounded-full blur-md" style={`background:${participant.color};opacity:0.32`}></span>
+				<span
+					class="absolute -inset-2 rounded-full blur-md"
+					style={`background:${participant.color};opacity:0.32`}
+				></span>
 				<svg class="relative h-6 w-6 drop-shadow" viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M12 2 L14.3 9.7 L22 12 L14.3 14.3 L12 22 L9.7 14.3 L2 12 L9.7 9.7 Z" fill={participant.color}></path>
+					<path
+						d="M12 2 L14.3 9.7 L22 12 L14.3 14.3 L12 22 L9.7 14.3 L2 12 L9.7 9.7 Z"
+						fill={participant.color}
+					></path>
 					<circle cx="12" cy="12" r="1.6" fill="white"></circle>
 				</svg>
-				<span class="ml-4 whitespace-nowrap rounded-full border bg-[var(--bg-card)] px-2 py-1 text-[10px] font-semibold text-[var(--text-primary)] shadow" style={`border-color:${participant.color}`}>
+				<span
+					class="ml-4 whitespace-nowrap rounded-full border bg-[var(--bg-card)] px-2 py-1 text-[10px] font-semibold text-[var(--text-primary)] shadow"
+					style={`border-color:${participant.color}`}
+				>
 					{participant.name}
 				</span>
 			</div>
