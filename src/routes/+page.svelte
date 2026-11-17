@@ -434,15 +434,6 @@
 						{/if}
 					</button>
 				</form>
-
-				<div
-					class="mt-8 border-t border-[var(--border)] pt-6 text-center opacity-0 animate-fade-in-up stagger-2"
-				>
-					<p class="text-xs text-[var(--text-tertiary)]">
-						Your name and email are not displayed with your message. Technical request metadata,
-						including IP and browser details, is recorded for abuse prevention.
-					</p>
-				</div>
 			{/if}
 		</div>
 	</div>
