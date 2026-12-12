@@ -31,6 +31,13 @@ export const logger = createLogger({
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
+	if (
+		event.url.pathname !== '/' ||
+		!response.ok ||
+		!response.headers.get('content-type')?.startsWith('text/html')
+	) {
+		response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+	}
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
