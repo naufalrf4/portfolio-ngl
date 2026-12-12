@@ -354,7 +354,7 @@
 </div>
 
 <div
-	class="fixed right-4 top-5 z-[52] flex justify-end px-4 md:right-6 md:top-6 md:px-0 lg:left-6 lg:right-auto lg:top-auto lg:bottom-8"
+	class="fixed left-4 top-5 z-[52] flex justify-start px-0 md:left-6 md:top-6 lg:bottom-8 lg:top-auto"
 >
 	<div class="pointer-events-auto flex flex-col items-end gap-3 lg:items-start">
 		<button
