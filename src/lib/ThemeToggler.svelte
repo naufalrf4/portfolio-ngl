@@ -4,7 +4,7 @@
 
 	let isDark = $state(true);
 	let buttonEl: HTMLButtonElement | null = $state(null);
-	let isTransitioning = false;
+	let activeTransition: ReturnType<typeof document.startViewTransition> | null = null;
 
 	$effect(() => {
 		const update = () => {
@@ -19,8 +19,7 @@
 		return () => observer.disconnect();
 	});
 
-	function applyTheme() {
-		const next = isDark ? 'light' : 'dark';
+	function applyTheme(next: 'light' | 'dark' = isDark ? 'light' : 'dark') {
 		document.documentElement.dataset.theme = next;
 		isDark = next === 'dark';
 		try {
@@ -31,10 +30,14 @@
 	}
 
 	function toggleTheme() {
-		if (!buttonEl || isTransitioning) return;
+		if (!buttonEl) return;
+
+		activeTransition?.skipTransition();
+		activeTransition = null;
+		const next = isDark ? 'light' : 'dark';
 
 		if (typeof document.startViewTransition !== 'function') {
-			applyTheme();
+			applyTheme(next);
 			return;
 		}
 
@@ -45,11 +48,11 @@
 		const y = rect.top + rect.height / 2;
 		const maxRadius = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y));
 
-		isTransitioning = true;
-		const transition = document.startViewTransition(applyTheme);
+		const transition = (activeTransition = document.startViewTransition(() => applyTheme(next)));
+		isDark = next === 'dark';
 		transition.finished
 			.finally(() => {
-				isTransitioning = false;
+				if (activeTransition === transition) activeTransition = null;
 			})
 			.catch(() => {});
 

@@ -1,15 +1,21 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { env } from '$env/dynamic/public';
 	import LivePresenceBadge from '$lib/LivePresenceBadge.svelte';
 	import ThemeToggler from '$lib/ThemeToggler.svelte';
 	import '../app.css';
 
-	const title = 'Anonymous Message - NaufalRF Portfolio';
+	const title = 'Send an anonymous message to Naufal Rizqullah Firdaus';
 	const description =
-		'Send anonymous messages, feedback, or questions to Naufal Rizqullah Firdaus regarding his work, projects, or engineering approach in a safe and open way.';
-	const canonicalUrl = 'https://ngl.naufalrf.net';
-	const ogDescription =
-		'An open space to share feedback or questions anonymously with Naufal Rizqullah Firdaus to support transparency and continuous improvement.';
+		'Ask Naufal Rizqullah Firdaus a question or share feedback anonymously. You can write up to 500 characters.';
+	const canonicalUrl = 'https://ngl.naufalrf.net/';
+	const isPublicPage = $derived(
+		!page.error &&
+			page.form == null &&
+			page.url.pathname === '/' &&
+			page.status >= 200 &&
+			page.status < 300
+	);
 	const gaMeasurementId = env.PUBLIC_GA_MEASUREMENT_ID ?? '';
 	const livePresenceSocketUrl = env.PUBLIC_CURSOR_WS_URL ?? 'ws://localhost:3006/ws';
 
@@ -17,27 +23,28 @@
 </script>
 
 <svelte:head>
-	<title>{title}</title>
 	<link rel="icon" href="/favicon.ico" sizes="any" />
-	<meta name="description" content={description} />
-	<meta name="robots" content="noindex, nofollow" />
-	<meta
-		name="keywords"
-		content="Anonymous Message Portfolio, Feedback Software Engineer, NGL Developer Page"
-	/>
-	<meta name="author" content="Naufal Rizqullah Firdaus" />
-	<meta name="creator" content="Naufal Rizqullah Firdaus" />
-	<link rel="canonical" href={canonicalUrl} />
-	<meta property="og:type" content="website" />
-	<meta property="og:locale" content="en_US" />
-	<meta property="og:url" content={canonicalUrl} />
-	<meta property="og:site_name" content="NaufalRF NGL" />
-	<meta property="og:title" content={title} />
-	<meta property="og:description" content={ogDescription} />
-	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:creator" content="@naufalrf" />
-	<meta name="twitter:title" content={title} />
-	<meta name="twitter:description" content={ogDescription} />
+	<meta name="robots" content={isPublicPage ? 'index, follow' : 'noindex, nofollow'} />
+	{#if page.error}
+		<title>{page.status} | NaufalRF NGL</title>
+	{:else if isPublicPage}
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta name="author" content="Naufal Rizqullah Firdaus" />
+		<link rel="canonical" href={canonicalUrl} />
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="en_US" />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:site_name" content="NaufalRF NGL" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:creator" content="@naufalrf" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+	{:else}
+		<title>NaufalRF NGL</title>
+	{/if}
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 	<link

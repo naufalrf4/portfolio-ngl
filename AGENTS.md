@@ -76,5 +76,6 @@ Authoritative AI control contract for this repository.
 - NGL Turnstile stays visually hidden until the message field has content; when configured, avoid pre-typing helper copy and reveal the challenge only after user input starts.
 - NGL first-party analytics now proxy through `src/routes/api/analytics/+server.ts`; keep pageview/submission telemetry same-origin and separate from GA snippets.
 - Keep the Presence websocket endpoint in `PUBLIC_CURSOR_WS_URL` and derive its CSP `connect-src` origins from that same runtime public setting; do not hardcode the production hostname, because Pages previews can use another Presence endpoint.
+- Index only the successful HTML landing page at `/`. Keep the layout robots metadata and the server hook’s `X-Robots-Tag` in sync. Native form actions can return HTML with status 200 or 422 and no `page.error`. Exclude both the confirmation and validation errors.
 - `static/llms.txt` should follow the canonical section structure from `apps/public-astro/public/llms.txt`, but its content must stay specific to the anonymous-message surface rather than duplicating the full portfolio narrative.
 - `svelte.config.js` selects Cloudflare only when `CF_PAGES=1`; normal builds use `@sveltejs/adapter-node` for the parent's VPS rollback service. `Dockerfile` builds this repo independently for the VPS fallback runtime.

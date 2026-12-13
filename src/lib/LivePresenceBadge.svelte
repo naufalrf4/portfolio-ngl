@@ -354,13 +354,14 @@
 </div>
 
 <div
-	class="fixed right-4 top-5 z-[52] flex justify-end px-4 md:right-6 md:top-6 md:px-0 lg:left-6 lg:right-auto lg:top-auto lg:bottom-8"
+	class="pointer-events-none fixed left-4 top-5 z-[52] md:left-6 md:top-6 lg:bottom-8 lg:top-auto"
 >
-	<div class="pointer-events-auto flex flex-col items-end gap-3 lg:items-start">
+	<div class="flex flex-col items-start gap-3">
 		<button
 			type="button"
+			aria-expanded={isOpen}
 			on:click={() => (isOpen = !isOpen)}
-			class="inline-flex max-w-[calc(100vw-2.5rem)] items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] shadow-[0_4px_15px_-8px_rgba(0,0,0,0.4)] transition-transform duration-200 hover:-translate-y-0.5 md:max-w-[260px] md:px-4 md:py-2 md:text-[11px]"
+			class="pointer-events-auto inline-flex max-w-[calc(100vw-2.5rem)] items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] shadow-[0_4px_15px_-8px_rgba(0,0,0,0.4)] transition-transform duration-200 hover:-translate-y-0.5 md:max-w-[260px] md:px-4 md:py-2 md:text-[11px]"
 		>
 			<span
 				class="inline-flex items-center gap-2 rounded-full bg-[var(--bg-elevated)] px-2 py-1 shadow-[inset_0_2px_10px_rgba(0,0,0,0.3)] md:px-2.5"
@@ -375,7 +376,7 @@
 
 		{#if isOpen}
 			<div
-				class="w-[min(92vw,360px)] rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.5)]"
+				class="pointer-events-auto w-[min(92vw,360px)] rounded-[24px] border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.5)]"
 			>
 				<div class="mb-2 flex items-center justify-between px-1">
 					<div>

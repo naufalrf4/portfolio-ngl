@@ -353,8 +353,7 @@
 							<div class="h-0" aria-hidden="true"></div>
 						{:else}
 							<div class="ngl-notice-card rounded-[22px] p-4 text-sm ngl-muted">
-								CAPTCHA is not configured right now, so anonymous message delivery is temporarily
-								unavailable.
+								CAPTCHA isn’t set up, so you can’t send a message right now. Try again later.
 							</div>
 						{/if}
 						<input type="hidden" name="turnstileToken" value={turnstileToken} />
