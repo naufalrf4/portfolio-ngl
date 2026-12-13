@@ -25,7 +25,7 @@
 <svelte:head>
 	<link rel="icon" href="/favicon.ico" sizes="any" />
 	<meta name="robots" content={isPublicPage ? 'index, follow' : 'noindex, nofollow'} />
-	{#if page.error || page.status >= 400}
+	{#if page.error}
 		<title>{page.status} | NaufalRF NGL</title>
 	{:else if isPublicPage}
 		<title>{title}</title>
