@@ -9,7 +9,13 @@
 	const description =
 		'Ask Naufal Rizqullah Firdaus a question or share feedback anonymously. You can write up to 500 characters.';
 	const canonicalUrl = 'https://ngl.naufalrf.net/';
-	const isPublicPage = $derived(!page.error && page.url.pathname === '/');
+	const isPublicPage = $derived(
+		!page.error &&
+			page.form == null &&
+			page.url.pathname === '/' &&
+			page.status >= 200 &&
+			page.status < 300
+	);
 	const gaMeasurementId = env.PUBLIC_GA_MEASUREMENT_ID ?? '';
 	const livePresenceSocketUrl = env.PUBLIC_CURSOR_WS_URL ?? 'ws://localhost:3006/ws';
 
@@ -19,7 +25,7 @@
 <svelte:head>
 	<link rel="icon" href="/favicon.ico" sizes="any" />
 	<meta name="robots" content={isPublicPage ? 'index, follow' : 'noindex, nofollow'} />
-	{#if page.error}
+	{#if page.error || page.status >= 400}
 		<title>{page.status} | NaufalRF NGL</title>
 	{:else if isPublicPage}
 		<title>{title}</title>

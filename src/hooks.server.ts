@@ -32,6 +32,7 @@ export const logger = createLogger({
 export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
 	if (
+		(event.request.method !== 'GET' && event.request.method !== 'HEAD') ||
 		event.url.pathname !== '/' ||
 		!response.ok ||
 		!response.headers.get('content-type')?.startsWith('text/html')
